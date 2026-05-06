@@ -26,32 +26,23 @@ const PrivateNotes = () => {
   const user = auth().currentUser;
   const [dataList, setDataList] = useState<DataList[]>([]);
   const navigation = useNavigation<BottomTabNavigationProp<TabRootScreen>>();
-
   useEffect(() => {
     const userId = auth().currentUser?.uid;
     const unsubscribe = firestore()
-      .collection('users')
-      .doc(userId)
-      .collection('privateNotes')
+      .collection('publicNotes')
       .orderBy('createdAt', 'desc')
       .onSnapshot(snapshot => {
-        const list: DataList[] = snapshot.docs.map(doc => {
-          const data = doc.data();
-
-          return {
-            id: doc.id,
-            key: doc.id,
-            createdByName: data.createdByName ?? '',
-            createdByUserId: data.createdByUserId ?? '',
-            updatedAt: data.updatedAt,
-            updatedByName: data.updatedByName ?? '',
-            updatedByUserId: data.updatedByUserId ?? '',
-            createdAt: data.createdAt,
-            description: data.description,
-            title: data.title,
-            isEnabled: data.isEnabled,
-          };
-        });
+        const list: DataList[] = snapshot.docs
+          .filter(doc => {
+            const data = doc.data();
+            return data.isEnabled === true && data.createdByUserId === userId;
+          })
+          .map(doc => {
+            return {
+              ...doc.data(),
+              id: doc.id,
+            };
+          });
 
         setDataList(list);
       });
@@ -59,37 +50,27 @@ const PrivateNotes = () => {
     return unsubscribe;
   }, []);
 
-  const deleteUser = (item: Items) => {
-    const userId = auth().currentUser?.uid;
-
+  const deleteUser = (item: DataList) => {
     Alert.alert('Delete Item', 'Are you sure you want to delete this item?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: () => {
-          firestore()
-            .collection('users')
-            .doc(userId)
-            .collection('privateNotes')
-            .doc(item?.id)
-            .delete()
-            .catch(error => console.error('Error deleting note:', error));
+        onPress: async () => {
+          await firestore().collection('publicNotes').doc(item.id).delete();
         },
       },
     ]);
   };
 
-  function handleEdit(item: Items) {
+  function handleEdit(item: DataList) {
     navigation.navigate('AddNotes', {
       item,
       isEdit: true,
     });
   }
 
-  const renderItem = ({ item }: { item: Items }) => {
-    console.log('item :>> ', item);
-
+  const renderItem = ({ item }: { item: DataList }) => {
     return (
       <View style={styles.card}>
         <View style={styles.actionRow}>

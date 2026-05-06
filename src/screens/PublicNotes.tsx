@@ -17,47 +17,30 @@ import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { TabRootScreen } from '../types/navigationtype';
-import { Items } from './AddNotes';
 import { colors } from '../utils/color';
 import { DataList } from '../types/screens';
 
 const PublicNotes = () => {
   const user = auth().currentUser;
   const navigation = useNavigation<BottomTabNavigationProp<TabRootScreen>>();
-
   const [dataList, setDataList] = useState<DataList[]>([]);
-  console.log('dataList :>> ', dataList);
 
   useEffect(() => {
     const unsubscribe = firestore()
       .collection('publicNotes')
       .orderBy('createdAt', 'desc')
       .onSnapshot(snapshot => {
-        // const list = snapshot.docs.map(doc => ({
-        //   id: doc.id,
-        //   key: doc?.id,
-        //   ...doc.data(),
-        // }));
-
-        // setDataList(list);
-
-        const list: DataList[] = snapshot.docs.map(doc => {
-          const data = doc.data();
-
-          return {
-            id: doc.id,
-            key: doc.id,
-            createdByName: data.createdByName ?? '',
-            createdByUserId: data.createdByUserId ?? '',
-            updatedAt: data.updatedAt,
-            updatedByName: data.updatedByName ?? '',
-            updatedByUserId: data.updatedByUserId ?? '',
-            createdAt: data.createdAt,
-            description: data.description,
-            title: data.title,
-            isEnabled: data.isEnabled,
-          };
-        });
+        const list: DataList[] = snapshot.docs
+          .filter(doc => {
+            const data = doc.data();
+            return data.isEnabled === false;
+          })
+          .map(doc => {
+            return {
+              ...doc.data(),
+              id: doc.id,
+            };
+          });
 
         setDataList(list);
       });
@@ -65,7 +48,7 @@ const PublicNotes = () => {
     return unsubscribe;
   }, []);
 
-  const deleteUser = (item: Items) => {
+  const deleteUser = (item: DataList) => {
     const currentUserId = auth().currentUser?.uid;
 
     if (item.createdByUserId !== currentUserId) {
@@ -79,26 +62,20 @@ const PublicNotes = () => {
         text: 'Delete',
         style: 'destructive',
         onPress: () => {
-          firestore()
-            .collection('publicNotes')
-            .doc(item.id)
-            .delete()
-            .then(() => {
-              setDataList(prev => prev.filter(i => i.id !== item.id));
-            });
+          firestore().collection('publicNotes').doc(item.id).delete();
         },
       },
     ]);
   };
 
-  const handleEdit = (item: Items) => {
+  const handleEdit = (item: DataList) => {
     navigation.navigate('AddNotes', {
       item,
       isEdit: true,
     });
   };
 
-  const renderItem = ({ item }: { item: Items }) => {
+  const renderItem = ({ item }: { item: DataList }) => {
     return (
       <View style={styles.card}>
         <View style={styles.actionRow}>
@@ -112,7 +89,7 @@ const PublicNotes = () => {
         </View>
         <Text style={styles.text}>Title: {item.title}</Text>
         <Text style={styles.text}>Description: {item.description}</Text>
-        <Text style={styles.meta}>Created By: {item.createdByName}</Text>\
+        <Text style={styles.meta}>Created By: {item.createdByName}</Text>
         {item.updatedAt && (
           <Text style={styles.meta}>
             Updated by: {item.updatedByName} on{' '}

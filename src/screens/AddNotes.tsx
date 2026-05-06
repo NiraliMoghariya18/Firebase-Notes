@@ -35,21 +35,17 @@ interface FirestoreTimestamp {
 
 export interface Items {
   id: string;
-  key: string;
-  createdByName: string;
-  createdByUserId: string;
-  updatedByName: string;
-  updatedByUserId: string;
-
+  createdByName?: string;
+  createdByUserId?: string;
+  updatedByName?: string;
+  updatedByUserId?: string;
   description?: string;
   title?: string;
   isEnabled?: boolean;
-
   createdAt?: {
     _seconds: number;
     _nanoseconds: number;
   } | null;
-
   updatedAt?: {
     _seconds: number;
     _nanoseconds: number;
@@ -66,8 +62,7 @@ const AddNotes = () => {
   const route = useRoute();
   const params = route.params as { isEdit: boolean; item: Items } | undefined;
   const editItem = params?.item;
-
-  const isEdit = params?.isEdit && params?.item?.key ? true : false;
+  const isEdit = params?.isEdit && params?.item?.id ? true : false;
   const clearInput = () => {
     setTitle('');
     setDescription('');
@@ -99,8 +94,71 @@ const AddNotes = () => {
       } else {
         clearInput();
       }
-    }, [params?.isEdit, editItem?.key]),
+    }, [params?.isEdit, editItem?.id]),
   );
+
+  // const saveNote = async (noteData: {
+  //   title: string;
+  //   description: string;
+  //   isEnabled: boolean;
+  // }) => {
+  //   if (!validate()) return;
+
+  //   const userId = auth().currentUser?.uid;
+  //   const userName = auth().currentUser?.displayName;
+
+  //   try {
+  //     if (noteData.isEnabled === true) {
+  //       if (!userId) return console.log('User not logged in');
+
+  //       if (isEdit && editItem) {
+  //         await firestore()
+  //           .collection('users')
+  //           .doc(userId)
+  //           .collection('privateNotes')
+  //           .doc(editItem.id || editItem.key)
+  //           .update({ ...noteData, updatedAt: new Date() });
+  //       } else {
+  //         await firestore()
+  //           .collection('users')
+  //           .doc(userId)
+  //           .collection('privateNotes')
+  //           .add({ ...noteData, createdAt: new Date() });
+  //       }
+
+  //       navigation.navigate('PrivateNotes');
+  //     } else {
+  //       if (isEdit && editItem) {
+  //         await firestore()
+  //           .collection('publicNotes')
+  //           .doc(editItem.key || editItem.id)
+  //           .update({
+  //             ...noteData,
+  //             updatedByUserId: userId,
+  //             updatedByName: userName,
+  //             updatedAt: new Date(),
+  //           });
+  //       } else {
+  //         await firestore()
+  //           .collection('publicNotes')
+  //           .add({
+  //             ...noteData,
+  //             createdByUserId: userId,
+  //             createdByName: userName,
+  //             createdAt: new Date(),
+  //             updatedByUserId: userId,
+  //             updatedByName: userName,
+  //             updatedAt: new Date(),
+  //           });
+  //       }
+
+  //       clearInput();
+  //       navigation.navigate('PublicNotes');
+  //     }
+  //   } catch (error) {
+  //     console.error('saveNote error:', error);
+  //   }
+  // };
 
   const saveNote = async (noteData: {
     title: string;
@@ -113,51 +171,36 @@ const AddNotes = () => {
     const userName = auth().currentUser?.displayName;
 
     try {
+      if (!userId) return console.log('User not logged in');
+
+      if (isEdit && editItem) {
+        await firestore()
+          .collection('publicNotes')
+          .doc(editItem.id)
+          .update({
+            ...noteData,
+            updatedByUserId: userId,
+            updatedByName: userName,
+            updatedAt: new Date(),
+          });
+      } else {
+        await firestore()
+          .collection('publicNotes')
+          .add({
+            ...noteData,
+            id: new Date().getTime().toString(36),
+            createdByUserId: userId,
+            createdByName: userName,
+            createdAt: new Date(),
+            updatedByUserId: userId,
+            updatedByName: userName,
+            updatedAt: new Date(),
+          });
+      }
+      clearInput();
       if (noteData.isEnabled === true) {
-        if (!userId) return console.log('User not logged in');
-
-        if (isEdit && editItem) {
-          await firestore()
-            .collection('users')
-            .doc(userId)
-            .collection('privateNotes')
-            .doc(editItem.id || editItem.key)
-            .update({ ...noteData, updatedAt: new Date() });
-        } else {
-          await firestore()
-            .collection('users')
-            .doc(userId)
-            .collection('privateNotes')
-            .add({ ...noteData, createdAt: new Date() });
-        }
-
         navigation.navigate('PrivateNotes');
       } else {
-        if (isEdit && editItem) {
-          await firestore()
-            .collection('publicNotes')
-            .doc(editItem.key || editItem.id)
-            .update({
-              ...noteData,
-              updatedByUserId: userId,
-              updatedByName: userName,
-              updatedAt: new Date(),
-            });
-        } else {
-          await firestore()
-            .collection('publicNotes')
-            .add({
-              ...noteData,
-              createdByUserId: userId,
-              createdByName: userName,
-              createdAt: new Date(),
-              updatedByUserId: userId,
-              updatedByName: userName,
-              updatedAt: new Date(),
-            });
-        }
-
-        clearInput();
         navigation.navigate('PublicNotes');
       }
     } catch (error) {
