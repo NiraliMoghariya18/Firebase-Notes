@@ -7,8 +7,13 @@ import {
   ScrollView,
   Image,
   StyleSheet,
+  TouchableOpacity,
 } from 'react-native';
-import auth from '@react-native-firebase/auth';
+import auth, {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithCredential,
+} from '@react-native-firebase/auth';
 import CustomInput from '../components/CustomInput';
 import { images } from '../utils/images';
 import CustomButton from '../components/CustomButton';
@@ -18,6 +23,7 @@ import { strings } from '../utils/strings';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { StackRootScreen } from '../types/navigationtype';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
 
 interface FormError {
   email?: string;
@@ -86,6 +92,27 @@ const Login = () => {
     }
   };
 
+  GoogleSignin.configure({
+    webClientId:
+      '338429143638-50aif99qpkrpq4p0d4l5m16l3g708b3e.apps.googleusercontent.com',
+  });
+
+  async function onGoogleButtonPress() {
+    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+
+    const signInResult = await GoogleSignin.signIn();
+    let idToken = signInResult.data?.idToken;
+    if (!idToken) {
+      throw new Error('No ID token found');
+    }
+
+    const googleCredential = GoogleAuthProvider.credential(
+      signInResult.data?.idToken,
+    );
+
+    return signInWithCredential(getAuth(), googleCredential);
+  }
+
   return (
     <KeyboardAvoidingView style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false}>
@@ -117,7 +144,32 @@ const Login = () => {
             error={errors.password}
           />
           <CustomButton label={strings.login} onPress={handleLogin} />
-
+          <View style={styles.imagesMainView}>
+            <TouchableOpacity style={styles.imagesView}>
+              <Image
+                source={images.fb}
+                resizeMode="contain"
+                style={styles.image}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.imagesView}
+              onPress={() => onGoogleButtonPress()}
+            >
+              <Image
+                source={images.google}
+                resizeMode="contain"
+                style={styles.image}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.imagesView}>
+              <Image
+                source={images.instagram}
+                resizeMode="contain"
+                style={styles.image}
+              />
+            </TouchableOpacity>
+          </View>
           <Text style={styles.lastLineText}>
             {strings.DoNotAccount}
             <Text style={styles.subText} onPress={signUp}>
@@ -181,6 +233,21 @@ const styles = StyleSheet.create({
     marginBottom: rh(30),
   },
   subText: { color: colors.blue },
+  imagesMainView: {
+    marginHorizontal: rw(33),
+    justifyContent: 'center',
+    marginTop: rh(20),
+    flexDirection: 'row',
+    gap: rw(10),
+  },
+  imagesView: {
+    borderWidth: 1,
+    borderColor: colors.blue,
+    paddingVertical: rh(11),
+    paddingHorizontal: rw(15),
+    borderRadius: rw(10),
+  },
+  image: { width: rw(20), height: 20 },
 });
 
 export default Login;

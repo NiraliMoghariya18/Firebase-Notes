@@ -12,7 +12,20 @@
           "package_name": "com.firebasenotes"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "338429143638-fdgmj9b03h8s6gdk6uf7l7l3uaf1sq8r.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.firebasenotes",
+            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
+          }
+        },
+        {
+          "client_id": "338429143638-50aif99qpkrpq4p0d4l5m16l3g708b3e.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCCLzY72PfFwRBZH2W6h8__5ISzmjsqpy0"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "338429143638-50aif99qpkrpq4p0d4l5m16l3g708b3e.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "338429143638-8ab7kv74akpq2p3q085of5spd4teapgn.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "org.reactjs.native.example.FirebaseNotes"
+              }
+            }
+          ]
         }
       }
     }
