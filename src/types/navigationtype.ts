@@ -2,9 +2,11 @@ import { Items } from '../screens/AddNotes';
 
 export type TabRootScreen = {
   PublicNotes: undefined;
-  AddNotes: {
+  AddNotes?: {
     item?: Items;
     isEdit?: boolean;
+    screen?: string;
+    article_id?: string | object | undefined;
   };
   PrivateNotes: undefined;
   StackNavigation: undefined;

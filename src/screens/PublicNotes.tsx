@@ -19,30 +19,60 @@ import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { TabRootScreen } from '../types/navigationtype';
 import { colors } from '../utils/color';
 import { DataList } from '../types/screens';
+import messaging from '@react-native-firebase/messaging';
+
+interface Notes {
+  createdAt: { _seconds: number; _nanoseconds: number };
+  createdByUserId: string;
+  description: string;
+  id?: string;
+  isEnabled: boolean;
+  title: string;
+  updatedAt: { _seconds: number; _nanoseconds: number };
+  updatedByUserId: string;
+  createdByName?: string;
+  updatedByName?: string;
+}
 
 const PublicNotes = () => {
   const user = auth().currentUser;
   const navigation = useNavigation<BottomTabNavigationProp<TabRootScreen>>();
   const [dataList, setDataList] = useState<DataList[]>([]);
+  type UserData = {
+    [key: string]: string;
+  };
 
   useEffect(() => {
     const unsubscribe = firestore()
       .collection('publicNotes')
       .orderBy('createdAt', 'desc')
-      .onSnapshot(snapshot => {
-        const list: DataList[] = snapshot.docs
-          .filter(doc => {
-            const data = doc.data();
-            return data.isEnabled === false;
-          })
-          .map(doc => {
-            return {
-              ...doc.data(),
-              id: doc.id,
-            };
-          });
+      .onSnapshot(async snapshot => {
+        const notes = snapshot.docs
+          .filter(doc => doc.data().isEnabled === false)
+          .map(doc => ({ ...doc.data() }));
+        const usersSnapshot = await firestore().collection('Users').get();
 
-        setDataList(list);
+        const usersMap: UserData = {};
+
+        usersSnapshot.forEach(userDoc => {
+          usersMap[userDoc.id] = userDoc.data().userName;
+        });
+        const combinedData = notes.map((note: any) => {
+          const creatorName = usersMap[note.createdByUserId];
+          const updatedByName = usersMap[note.updatedByUserId];
+
+          if (!creatorName) {
+            console.log('Missing Name for ID:', note.createdByUserId);
+          }
+
+          return {
+            ...note,
+            createdByName: creatorName || 'Unknown User',
+            updatedByName: updatedByName || 'Unknown User',
+          };
+        });
+
+        setDataList(combinedData);
       });
 
     return unsubscribe;
@@ -90,19 +120,29 @@ const PublicNotes = () => {
         <Text style={styles.text}>Title: {item.title}</Text>
         <Text style={styles.text}>Description: {item.description}</Text>
         <Text style={styles.meta}>Created By: {item.createdByName}</Text>
-        {item.updatedAt && (
+        {/* {item.updatedAt && (
           <Text style={styles.meta}>
             Updated by: {item.updatedByName} on{' '}
             {new Date(item.updatedAt._seconds * 1000).toLocaleString()}
           </Text>
+        )} */}
+        {item.updatedByName && (
+          <Text style={styles.meta}>Updated by: {item.updatedByName}</Text>
         )}
+
+        {/* {item.updatedByUserId !== item.createdByUserId && (
+          <Text style={styles.meta}>
+            Updated by: {item.updatedByName} on{' '}
+            {new Date(item.updatedAt._seconds * 1000).toLocaleString()}
+          </Text>
+        )} */}
       </View>
     );
   };
 
   return (
     <SafeAreaView style={{ flex: 1 }}>
-      <Text style={styles.header}>Welcome {user?.email}</Text>
+      <Text style={styles.header}>Welcome {user?.displayName}</Text>
 
       <FlatList
         data={dataList}

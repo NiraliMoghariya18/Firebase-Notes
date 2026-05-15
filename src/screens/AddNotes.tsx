@@ -4,6 +4,7 @@ import {
   useRoute,
 } from '@react-navigation/native';
 import {
+  Alert,
   Image,
   StyleSheet,
   Switch,
@@ -16,21 +17,19 @@ import { strings } from '../utils/strings';
 import { images } from '../utils/images';
 import CustomInput from '../components/CustomInput';
 import CustomButton from '../components/CustomButton';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { colors } from '../utils/color';
 import { rf, rh, rw } from '../utils/responsive';
 import auth from '@react-native-firebase/auth';
 import firestore from '@react-native-firebase/firestore';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { TabRootScreen } from '../types/navigationtype';
+import axios from 'axios';
+import { access_token } from '../../firebaseconfig';
 
 interface Error {
   title?: string;
   description?: string;
-}
-interface FirestoreTimestamp {
-  _seconds: number;
-  _nanoseconds: number;
 }
 
 export interface Items {
@@ -97,68 +96,74 @@ const AddNotes = () => {
     }, [params?.isEdit, editItem?.id]),
   );
 
-  // const saveNote = async (noteData: {
-  //   title: string;
-  //   description: string;
-  //   isEnabled: boolean;
-  // }) => {
-  //   if (!validate()) return;
+  const sendToOthersOnly = async () => {
+    try {
+      const currentUserId = auth().currentUser?.uid;
 
-  //   const userId = auth().currentUser?.uid;
-  //   const userName = auth().currentUser?.displayName;
+      if (!currentUserId) return;
 
-  //   try {
-  //     if (noteData.isEnabled === true) {
-  //       if (!userId) return console.log('User not logged in');
+      const usersSnapshot = await firestore().collection('Users').get();
+      const targetTokens = usersSnapshot.docs
+        .filter(doc => {
+          return doc.data().userId !== currentUserId;
+        })
+        .map(doc => {
+          return doc.data().fcmToken;
+        })
+        .filter(token => !!token);
 
-  //       if (isEdit && editItem) {
-  //         await firestore()
-  //           .collection('users')
-  //           .doc(userId)
-  //           .collection('privateNotes')
-  //           .doc(editItem.id || editItem.key)
-  //           .update({ ...noteData, updatedAt: new Date() });
-  //       } else {
-  //         await firestore()
-  //           .collection('users')
-  //           .doc(userId)
-  //           .collection('privateNotes')
-  //           .add({ ...noteData, createdAt: new Date() });
-  //       }
+      const tokens = usersSnapshot.docs.reduce((acc: string[], doc) => {
+        const data = doc.data();
 
-  //       navigation.navigate('PrivateNotes');
-  //     } else {
-  //       if (isEdit && editItem) {
-  //         await firestore()
-  //           .collection('publicNotes')
-  //           .doc(editItem.key || editItem.id)
-  //           .update({
-  //             ...noteData,
-  //             updatedByUserId: userId,
-  //             updatedByName: userName,
-  //             updatedAt: new Date(),
-  //           });
-  //       } else {
-  //         await firestore()
-  //           .collection('publicNotes')
-  //           .add({
-  //             ...noteData,
-  //             createdByUserId: userId,
-  //             createdByName: userName,
-  //             createdAt: new Date(),
-  //             updatedByUserId: userId,
-  //             updatedByName: userName,
-  //             updatedAt: new Date(),
-  //           });
-  //       }
+        if (data.userId !== currentUserId && data.fcmToken) {
+          acc.push(data.fcmToken);
+        }
 
-  //       clearInput();
-  //       navigation.navigate('PublicNotes');
-  //     }
-  //   } catch (error) {
-  //     console.error('saveNote error:', error);
-  //   }
-  // };
+        return acc;
+      }, []);
+
+      const uniqueData = [...new Set(tokens)];
+
+      const sendPromises = uniqueData.map(token => {
+        return axios.post(
+          'https://fcm.googleapis.com/v1/projects/fir-notes-e8c13/messages:send',
+          {
+            message: {
+              notification: { title, body: description },
+              data: {
+                screen: 'AddNotes',
+                article_id: '12345',
+              },
+              token: token,
+              android: {
+                priority: 'high',
+              },
+              apns: {
+                headers: {
+                  'apns-priority': '10',
+                  'apns-push-type': 'alert',
+                  'apns-topic': 'de.myapp.app',
+                },
+                payload: {
+                  aps: {
+                    'content-available': 1,
+                  },
+                },
+              },
+            },
+          },
+          {
+            headers: {
+              Authorization: access_token.access_token,
+            },
+          },
+        );
+      });
+      await Promise.all(sendPromises);
+    } catch (error) {
+      console.error('Error:', error);
+    }
+  };
 
   const saveNote = async (noteData: {
     title: string;
@@ -168,7 +173,6 @@ const AddNotes = () => {
     if (!validate()) return;
 
     const userId = auth().currentUser?.uid;
-    const userName = auth().currentUser?.displayName;
 
     try {
       if (!userId) return console.log('User not logged in');
@@ -180,7 +184,6 @@ const AddNotes = () => {
           .update({
             ...noteData,
             updatedByUserId: userId,
-            updatedByName: userName,
             updatedAt: new Date(),
           });
       } else {
@@ -190,14 +193,16 @@ const AddNotes = () => {
             ...noteData,
             id: new Date().getTime().toString(36),
             createdByUserId: userId,
-            createdByName: userName,
             createdAt: new Date(),
             updatedByUserId: userId,
-            updatedByName: userName,
             updatedAt: new Date(),
           });
       }
+
       clearInput();
+      if (!noteData.isEnabled) {
+        sendToOthersOnly();
+      }
       if (noteData.isEnabled === true) {
         navigation.navigate('PrivateNotes');
       } else {

@@ -24,6 +24,8 @@ import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { StackRootScreen } from '../types/navigationtype';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
+import firestore from '@react-native-firebase/firestore';
+import messaging from '@react-native-firebase/messaging';
 
 interface FormError {
   email?: string;
@@ -55,23 +57,86 @@ const Login = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleLogin = async () => {
+  // const handleLogin = async ({
+  //   email,
+  //   password,
+  // }: {
+  //   email: string;
+  //   password: string;
+  // }) => {
+  //   if (!validate()) return;
+  //   if (!email) {
+  //     setErrors({ email: 'User not registered' });
+  //     return;
+  //   }
+  //   if (!password) {
+  //     setErrors({ password: 'Incorrect password' });
+  //     return;
+  //   }
+  //   // const userId = auth().currentUser?.uid;
+  //   const userName = auth().currentUser?.displayName;
+  //   const token = await messaging().getToken();
+
+  //   try {
+  //     const userCredential = await auth().signInWithEmailAndPassword(
+  //       email,
+  //       password,
+  //     );
+  //     const user = userCredential.user;
+  //     const userId = auth().currentUser?.uid;
+  //     const userName = auth().currentUser?.displayName;
+
+  //     await firestore().collection('Users').doc(user.uid).set({
+  //       id: new Date().getTime(),
+  //       email: user.email,
+  //       password: password,
+  //       fcmToken: token,
+  //       userId: userId,
+  //       userName: userName,
+  //     });
+  //   } catch (error: unknown) {
+  //     if (error instanceof Error) {
+  //       Alert.alert(error.message);
+  //     }
+  //   }
+  // };
+
+  const handleLogin = async ({
+    email,
+    password,
+  }: {
+    email: string;
+    password: string;
+  }) => {
     if (!validate()) return;
-    if (!email) {
-      setErrors({ email: 'User not registered' });
-      return;
-    }
-    if (!password) {
-      setErrors({ password: 'Incorrect password' });
-      return;
-    }
+
     try {
-      await auth().signInWithEmailAndPassword(email, password);
+      const userCredential = await auth().signInWithEmailAndPassword(
+        email,
+        password,
+      );
+
+      const user = userCredential.user;
+
+      const token = await messaging().getToken();
+
+      await firestore()
+        .collection('Users')
+        .doc(user.uid)
+        .set(
+          {
+            userId: user.uid,
+            email: user.email,
+            userName: user.displayName || '',
+            fcmToken: token,
+          },
+          { merge: true },
+        );
+
+      console.log('Login Success & Token Updated');
     } catch (error: unknown) {
       if (error instanceof Error) {
         Alert.alert(error.message);
-      } else {
-        console.log('An unexpected error occurred', error);
       }
     }
   };
@@ -143,7 +208,10 @@ const Login = () => {
             label={strings.password}
             error={errors.password}
           />
-          <CustomButton label={strings.login} onPress={handleLogin} />
+          <CustomButton
+            label={strings.login}
+            onPress={() => handleLogin({ email, password })}
+          />
           <View style={styles.imagesMainView}>
             <TouchableOpacity style={styles.imagesView}>
               <Image

@@ -20,6 +20,8 @@ import PrivateNotes from '../screens/PrivateNotes';
 import { useNavigation } from '@react-navigation/native';
 import { TabRootScreen } from '../types/navigationtype';
 import { colors } from '../utils/color';
+import messaging from '@react-native-firebase/messaging';
+import { navigate } from '../services/navigationService';
 
 const Tab = createBottomTabNavigator<TabRootScreen>();
 
@@ -47,6 +49,81 @@ export default function BottomTabNavigation() {
     return unsubscribe;
   }, []);
 
+  const [initialRoute, setInitialRoute] =
+    useState<keyof TabRootScreen>('PublicNotes');
+
+  useEffect(() => {
+    messaging().onNotificationOpenedApp(remoteMessage => {
+      if (remoteMessage?.data?.screen === 'AddNotes') {
+        navigation.navigate(remoteMessage?.data?.screen);
+      }
+    });
+    messaging()
+      .getInitialNotification()
+      .then(remoteMessage => {
+        const targetScreen = remoteMessage?.data?.screen as keyof TabRootScreen;
+
+        if (
+          targetScreen &&
+          (targetScreen === 'PublicNotes' || targetScreen === 'AddNotes')
+        ) {
+          setInitialRoute(targetScreen);
+        }
+      });
+  }, []);
+
+  // useEffect(() => {
+  //   messaging().onNotificationOpenedApp(remoteMessage => {
+  //     const targetScreen = remoteMessage?.data?.screen as keyof TabRootScreen;
+
+  //     if (
+  //       targetScreen &&
+  //       (targetScreen === 'PublicNotes' || targetScreen === 'AddNotes')
+  //     ) {
+  //       setInitialRoute(targetScreen);
+  //     }
+  //   });
+  // }, []);
+
+  // useEffect(() => {
+  //   const unsubscribe =
+  //   return unsubscribe;
+  // }, []);
+
+  const checkInitialNotification = async () => {
+    try {
+      const remoteMessage = await messaging().getInitialNotification();
+      if (remoteMessage) {
+        const screen = remoteMessage?.data?.screen;
+        console.log('screen :>> ', screen);
+        if (screen === 'AddNotes') {
+          console.log('screen :>> ', screen === 'AddNotes');
+          setTimeout(() => {
+            setLoading(false);
+            navigate('AddNotes', {
+              article_id: remoteMessage?.data?.article_id,
+            });
+          }, 0);
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching initial notification:', error);
+    }
+  };
+
+  // useEffect(() => {
+  //   checkInitialNotification();
+
+  //   messaging().onNotificationOpenedApp(remoteMessage => {
+  //     const screen = remoteMessage?.data?.screen;
+  //     console.log('screen :>> ', remoteMessage?.data);
+  //     if (screen === 'AddNotes') {
+  //       setLoading(false);
+  //       navigate('AddNotes', { article_id: remoteMessage?.data?.article_id });
+  //     }
+  //   });
+  // }, []);
+
   if (loading) {
     return (
       <View style={styles.activityIndicator}>
@@ -59,6 +136,7 @@ export default function BottomTabNavigation() {
       screenOptions={{
         headerShown: false,
       }}
+      initialRouteName={initialRoute}
     >
       {user ? (
         <>

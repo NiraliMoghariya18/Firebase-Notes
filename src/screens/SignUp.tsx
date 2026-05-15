@@ -80,8 +80,6 @@ const SignUp = () => {
     } catch (error: unknown) {
       if (error instanceof Error) {
         Alert.alert(error.message);
-      } else {
-        console.log('An unexpected error occurred', error);
       }
     }
   };
