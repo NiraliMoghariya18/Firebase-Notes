@@ -39,6 +39,7 @@ export default function BottomTabNavigation() {
   const [user, setUser] = useState<FirebaseAuthTypes.User | null>(null);
   const navigation = useNavigation<BottomTabNavigationProp<TabRootScreen>>();
   const [loading, setLoading] = useState(true);
+  const [initialData, setInitialData] = useState<any | null>(null);
 
   useEffect(() => {
     const unsubscribe = auth().onAuthStateChanged(userState => {
@@ -53,14 +54,19 @@ export default function BottomTabNavigation() {
     useState<keyof TabRootScreen>('PublicNotes');
 
   useEffect(() => {
-    messaging().onNotificationOpenedApp(remoteMessage => {
+    messaging().onNotificationOpenedApp((remoteMessage: any) => {
+      console.log('remoteMessage.data :>> ', remoteMessage);
       if (remoteMessage?.data?.screen === 'AddNotes') {
-        navigation.navigate(remoteMessage?.data?.screen);
+        navigation.navigate(remoteMessage?.data?.screen, {
+          remoteMessage,
+          edit: true,
+        });
       }
     });
     messaging()
       .getInitialNotification()
       .then(remoteMessage => {
+        console.log('remoteMessage========= :>> ', remoteMessage);
         const targetScreen = remoteMessage?.data?.screen as keyof TabRootScreen;
 
         if (
@@ -68,6 +74,9 @@ export default function BottomTabNavigation() {
           (targetScreen === 'PublicNotes' || targetScreen === 'AddNotes')
         ) {
           setInitialRoute(targetScreen);
+          setInitialData({ remoteMessage, edit: true });
+
+          // navigate(targetScreen, { remoteMessage });
         }
       });
   }, []);
@@ -177,6 +186,7 @@ export default function BottomTabNavigation() {
                 </CustomMiddleButton>
               ),
             }}
+            initialParams={initialData}
           />
           <Tab.Screen
             name="PrivateNotes"

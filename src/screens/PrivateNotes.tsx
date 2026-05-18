@@ -63,12 +63,19 @@ const PrivateNotes = () => {
     ]);
   };
 
-  function handleEdit(item: DataList) {
+  // function handleEdit(item: DataList) {
+  //   navigation.navigate('AddNotes', {
+  //     item,
+  //     isEdit: true,
+  //   });
+  // }
+
+  const handleEdit = (item: DataList) => {
     navigation.navigate('AddNotes', {
       item,
       isEdit: true,
     });
-  }
+  };
 
   const renderItem = ({ item }: { item: DataList }) => {
     return (

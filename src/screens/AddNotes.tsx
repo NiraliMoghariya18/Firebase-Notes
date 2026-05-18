@@ -59,9 +59,19 @@ const AddNotes = () => {
   const [errors, setErrors] = useState<Error>({});
   const toggleSwitch = () => setIsEnabled(previousState => !previousState);
   const route = useRoute();
-  const params = route.params as { isEdit: boolean; item: Items } | undefined;
+  const params = route.params as
+    | { isEdit: boolean; item: Items; edit: boolean; remoteMessage: any }
+    | undefined;
+  console.log('params :>> ', params);
   const editItem = params?.item;
   const isEdit = params?.isEdit && params?.item?.id ? true : false;
+  console.log('params?.item?.id :>> ', params?.item?.id);
+  // const remoteMessage = route?.params as any | undefined;
+  const message = params?.remoteMessage;
+  console.log('message :>> ', message);
+  const edit = params?.edit && message?.data?.notes_id ? true : false;
+  console.log('message?.data?.notes_id :>> ', message?.data?.notes_id);
+
   const clearInput = () => {
     setTitle('');
     setDescription('');
@@ -83,6 +93,18 @@ const AddNotes = () => {
     return Object.keys(newErrors).length === 0;
   };
 
+  const updatedData = async () => {
+    const details = await firestore()
+      .collection('publicNotes')
+      .doc(message?.data?.notes_id)
+      .get();
+    const data = details.data();
+    console.log('details :>> ', details);
+    console.log('data :>> ', data);
+    setDescription(data?.description || '');
+    setTitle(data?.title || '');
+  };
+
   useFocusEffect(
     useCallback(() => {
       if (isEdit && editItem) {
@@ -90,27 +112,29 @@ const AddNotes = () => {
         setTitle(editItem?.title || '');
         setIsEnabled(!!editItem?.isEnabled);
         setErrors({});
+      } else if (edit && message?.notification) {
+        updatedData();
+        // const data = firestore()
+        //   .collection('publicNotes')
+        //   .doc(message?.data?.notes_id)
+        //   .get();
+
+        // console.log('data :>> ', data);
+        // setDescription(message.notification?.body || '');
+        // setTitle(message.notification?.title || '');
       } else {
         clearInput();
       }
-    }, [params?.isEdit, editItem?.id]),
+    }, [params?.isEdit, editItem?.id, edit, message?.notification]),
   );
 
-  const sendToOthersOnly = async () => {
+  const sendToOthersOnly = async (id: string) => {
     try {
       const currentUserId = auth().currentUser?.uid;
 
       if (!currentUserId) return;
 
       const usersSnapshot = await firestore().collection('Users').get();
-      const targetTokens = usersSnapshot.docs
-        .filter(doc => {
-          return doc.data().userId !== currentUserId;
-        })
-        .map(doc => {
-          return doc.data().fcmToken;
-        })
-        .filter(token => !!token);
 
       const tokens = usersSnapshot.docs.reduce((acc: string[], doc) => {
         const data = doc.data();
@@ -133,6 +157,7 @@ const AddNotes = () => {
               data: {
                 screen: 'AddNotes',
                 article_id: '12345',
+                notes_id: id,
               },
               token: token,
               android: {
@@ -174,34 +199,91 @@ const AddNotes = () => {
 
     const userId = auth().currentUser?.uid;
 
+    let id = new Date().getTime().toString(36);
+
+    if (isEdit && editItem) {
+      console.log('isEdit && editItem :>> ', isEdit && editItem);
+      id = editItem.id;
+    } else if (edit && message?.data?.notes_id) {
+      console.log(
+        'edit && message?.data?.notes_id :>> ',
+        edit && message?.data?.notes_id,
+      );
+      id = message.data.notes_id;
+    }
+
     try {
       if (!userId) return console.log('User not logged in');
-
       if (isEdit && editItem) {
+        console.log(
+          '======= :>> ',
+          firestore().collection('publicNotes').doc().id,
+        );
         await firestore()
           .collection('publicNotes')
           .doc(editItem.id)
           .update({
             ...noteData,
             updatedByUserId: userId,
-            updatedAt: new Date(),
+            updated_At: new Date(),
           });
-      } else {
+        // await firestore()
+        //   .collection('publicNotes')
+        //   .doc(docId)
+        //   .update(
+        //     {
+        //       ...noteData,
+        //       updatedByUserId: userId,
+        //       updatedAt: new Date(),
+        //     },
+        //     { merge: true },
+        //   );
+        clearInput();
+      } else if (edit && message?.notification) {
+        console.log(
+          'message?.data?.notes_id =-==============:>> ',
+          message?.data?.notes_id,
+        );
+        console.log(
+          '======= abc:>> ',
+          firestore().collection('publicNotes').doc().id,
+        );
         await firestore()
           .collection('publicNotes')
-          .add({
+          .doc(message?.data?.notes_id)
+          .update({
             ...noteData,
-            id: new Date().getTime().toString(36),
-            createdByUserId: userId,
-            createdAt: new Date(),
             updatedByUserId: userId,
-            updatedAt: new Date(),
+            updated_At: new Date(),
           });
+        clearInput();
+      } else {
+        const noteRef = firestore().collection('publicNotes').doc(id);
+
+        await noteRef.set({
+          ...noteData,
+          id: id,
+          createdByUserId: userId,
+          createdAt: new Date(),
+          updatedByUserId: userId,
+          updated_At: new Date(),
+        });
+        // await firestore()
+        //   .collection('publicNotes')
+        //   .add({
+        //     ...noteData,
+        //     id: id,
+        //     createdByUserId: userId,
+        //     createdAt: new Date(),
+        //     updatedByUserId: userId,
+        //     updatedAt: new Date(),
+        //   });
+        clearInput();
       }
 
       clearInput();
       if (!noteData.isEnabled) {
-        sendToOthersOnly();
+        sendToOthersOnly(id);
       }
       if (noteData.isEnabled === true) {
         navigation.navigate('PrivateNotes');

@@ -7,6 +7,7 @@ export type TabRootScreen = {
     isEdit?: boolean;
     screen?: string;
     article_id?: string | object | undefined;
+    remoteMessage?: any;
   };
   PrivateNotes: undefined;
   StackNavigation: undefined;

@@ -80,25 +80,6 @@ const App = () => {
     };
   }, []);
 
-  const checkInitialNotification = async () => {
-    try {
-      const remoteMessage = await messaging().getInitialNotification();
-      if (remoteMessage) {
-        const screen = remoteMessage?.data?.screen;
-        console.log('screen :>> ', screen);
-        if (screen === 'AddNotes') {
-          console.log('screen :>> ', screen === 'AddNotes');
-
-          navigate('AddNotes', {
-            article_id: remoteMessage?.data?.article_id,
-          });
-        }
-      }
-    } catch (error) {
-      console.error('Error fetching initial notification:', error);
-    }
-  };
-
   return (
     <NavigationContainer
       ref={navigationRef}
