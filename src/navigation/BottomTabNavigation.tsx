@@ -21,7 +21,8 @@ import { useNavigation } from '@react-navigation/native';
 import { TabRootScreen } from '../types/navigationtype';
 import { colors } from '../utils/color';
 import messaging from '@react-native-firebase/messaging';
-import { navigate } from '../services/navigationService';
+import notifee, { EventType } from '@notifee/react-native';
+import { navigationRef } from '../services/navigationService';
 
 const Tab = createBottomTabNavigator<TabRootScreen>();
 
@@ -54,8 +55,7 @@ export default function BottomTabNavigation() {
     useState<keyof TabRootScreen>('PublicNotes');
 
   useEffect(() => {
-    messaging().onNotificationOpenedApp((remoteMessage: any) => {
-      console.log('remoteMessage.data :>> ', remoteMessage);
+    messaging().onNotificationOpenedApp(remoteMessage => {
       if (remoteMessage?.data?.screen === 'AddNotes') {
         navigation.navigate(remoteMessage?.data?.screen, {
           remoteMessage,
@@ -63,10 +63,10 @@ export default function BottomTabNavigation() {
         });
       }
     });
+
     messaging()
       .getInitialNotification()
       .then(remoteMessage => {
-        console.log('remoteMessage========= :>> ', remoteMessage);
         const targetScreen = remoteMessage?.data?.screen as keyof TabRootScreen;
 
         if (
@@ -75,63 +75,29 @@ export default function BottomTabNavigation() {
         ) {
           setInitialRoute(targetScreen);
           setInitialData({ remoteMessage, edit: true });
-
-          // navigate(targetScreen, { remoteMessage });
         }
       });
-  }, []);
 
-  // useEffect(() => {
-  //   messaging().onNotificationOpenedApp(remoteMessage => {
-  //     const targetScreen = remoteMessage?.data?.screen as keyof TabRootScreen;
-
-  //     if (
-  //       targetScreen &&
-  //       (targetScreen === 'PublicNotes' || targetScreen === 'AddNotes')
-  //     ) {
-  //       setInitialRoute(targetScreen);
-  //     }
-  //   });
-  // }, []);
-
-  // useEffect(() => {
-  //   const unsubscribe =
-  //   return unsubscribe;
-  // }, []);
-
-  const checkInitialNotification = async () => {
-    try {
-      const remoteMessage = await messaging().getInitialNotification();
-      if (remoteMessage) {
-        const screen = remoteMessage?.data?.screen;
-        console.log('screen :>> ', screen);
+    const unsubscribeNotifee = notifee.onForegroundEvent(({ type, detail }) => {
+      if (type === EventType.PRESS) {
+        const screen = detail.notification?.data?.screen;
+        const remoteMessage = detail?.notification;
+        if (screen) {
+          navigationRef.navigate(screen as never);
+        }
         if (screen === 'AddNotes') {
-          console.log('screen :>> ', screen === 'AddNotes');
-          setTimeout(() => {
-            setLoading(false);
-            navigate('AddNotes', {
-              article_id: remoteMessage?.data?.article_id,
-            });
-          }, 0);
+          navigation.navigate(screen, {
+            remoteMessage,
+            edit: true,
+          });
         }
       }
-    } catch (error) {
-      console.error('Error fetching initial notification:', error);
-    }
-  };
+    });
 
-  // useEffect(() => {
-  //   checkInitialNotification();
-
-  //   messaging().onNotificationOpenedApp(remoteMessage => {
-  //     const screen = remoteMessage?.data?.screen;
-  //     console.log('screen :>> ', remoteMessage?.data);
-  //     if (screen === 'AddNotes') {
-  //       setLoading(false);
-  //       navigate('AddNotes', { article_id: remoteMessage?.data?.article_id });
-  //     }
-  //   });
-  // }, []);
+    return () => {
+      unsubscribeNotifee();
+    };
+  }, []);
 
   if (loading) {
     return (
@@ -172,9 +138,19 @@ export default function BottomTabNavigation() {
                 <CustomMiddleButton
                   {...props}
                   onPress={() => {
-                    navigation.navigate('AddNotes', {
-                      isEdit: false,
-                      item: undefined,
+                    navigation.reset({
+                      index: 0,
+                      routes: [
+                        {
+                          name: 'AddNotes',
+                          params: {
+                            isEdit: false,
+                            item: undefined,
+                            edit: false,
+                            remoteMessage: undefined,
+                          },
+                        },
+                      ],
                     });
                   }}
                 >

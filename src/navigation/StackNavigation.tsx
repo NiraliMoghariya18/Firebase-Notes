@@ -3,8 +3,6 @@ import { createStackNavigator } from '@react-navigation/stack';
 import SignUp from '../screens/SignUp';
 import Login from '../screens/Login';
 import { StackRootScreen } from '../types/navigationtype';
-import { navigate } from '../services/navigationService';
-import messaging from '@react-native-firebase/messaging';
 
 const Stack = createStackNavigator<StackRootScreen>();
 

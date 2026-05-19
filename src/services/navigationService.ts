@@ -4,14 +4,14 @@ import {
 } from '@react-navigation/native';
 
 import { TabRootScreen } from '../types/navigationtype';
+import messaging from '@react-native-firebase/messaging';
 
 export const navigationRef = createNavigationContainerRef<TabRootScreen>();
 let isReady = false;
 let pendingAction: null | any = null;
 
-export const navigate = (name: any, params?: any) => {
+export const navigate = (name: string, params?: any) => {
   if (isReady && navigationRef.isReady()) {
-    // navigationRef.navigate({ name, params } as never);
     navigationRef.dispatch(
       CommonActions.reset({
         index: 0,
@@ -23,7 +23,7 @@ export const navigate = (name: any, params?: any) => {
   }
 };
 
-export function setReady(ready: any) {
+export function setReady(ready: boolean) {
   isReady = ready;
   if (isReady && pendingAction) {
     navigationRef.navigate(pendingAction.name, pendingAction.params);

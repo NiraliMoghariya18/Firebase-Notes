@@ -1,10 +1,10 @@
 export interface DataList {
   id: string;
-  createdAt?: { _seconds: number; _nanoseconds: number } | null;
+  createdAt?: string | null;
   description?: string;
   isEnabled?: boolean;
   title?: string;
-  updatedAt?: { _seconds: number; _nanoseconds: number } | null;
+  updated_At?: string | null;
   createdByName?: string;
   createdByUserId?: string;
   key?: string;

@@ -17,37 +17,37 @@ import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { TabRootScreen } from '../types/navigationtype';
-import { Items } from './AddNotes';
-
 import { colors } from '../utils/color';
 import { DataList } from '../types/screens';
+import moment from 'moment';
 
 const PrivateNotes = () => {
   const user = auth().currentUser;
   const [dataList, setDataList] = useState<DataList[]>([]);
   const navigation = useNavigation<BottomTabNavigationProp<TabRootScreen>>();
-  useEffect(() => {
-    const userId = auth().currentUser?.uid;
-    const unsubscribe = firestore()
-      .collection('publicNotes')
-      .orderBy('createdAt', 'desc')
-      .onSnapshot(snapshot => {
-        const list: DataList[] = snapshot.docs
-          .filter(doc => {
-            const data = doc.data();
-            return data.isEnabled === true && data.createdByUserId === userId;
-          })
-          .map(doc => {
-            return {
-              ...doc.data(),
-              id: doc.id,
-            };
-          });
 
-        setDataList(list);
+  useEffect(() => {
+    const publicNotes = async () => {
+      const userId = auth().currentUser?.uid;
+
+      const a = await firestore()
+        .collection('publicNotes')
+        .where('isEnabled', '==', true)
+        .where('createdByUserId', '==', userId)
+        .get();
+
+      const list = a.docs.map(doc => ({
+        ...doc.data(),
+        id: doc.id,
+      }));
+
+      const sortedData = [...list].sort((a: DataList, b: DataList) => {
+        return moment(b.createdAt).diff(moment(a.createdAt));
       });
 
-    return unsubscribe;
+      setDataList(sortedData);
+    };
+    publicNotes();
   }, []);
 
   const deleteUser = (item: DataList) => {
@@ -58,17 +58,13 @@ const PrivateNotes = () => {
         style: 'destructive',
         onPress: async () => {
           await firestore().collection('publicNotes').doc(item.id).delete();
+          setDataList(prevList =>
+            prevList.filter(items => items.id !== item.id),
+          );
         },
       },
     ]);
   };
-
-  // function handleEdit(item: DataList) {
-  //   navigation.navigate('AddNotes', {
-  //     item,
-  //     isEdit: true,
-  //   });
-  // }
 
   const handleEdit = (item: DataList) => {
     navigation.navigate('AddNotes', {
@@ -100,10 +96,10 @@ const PrivateNotes = () => {
         <Text style={styles.text}>Title: {item.title}</Text>
         <Text style={styles.text}>Description: {item.description}</Text>
 
-        {item.updatedAt && (
+        {item.updated_At && (
           <Text style={styles.meta}>
             UpdatedAt:{' '}
-            {new Date(item.updatedAt._seconds * 1000).toLocaleString()}
+            {moment(item.updated_At).format('MMMM Do YYYY, h:mm:ss a')}
           </Text>
         )}
       </View>
@@ -111,20 +107,13 @@ const PrivateNotes = () => {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, justifyContent: 'center' }}>
-      <Text
-        style={{
-          fontSize: rf(25),
-          textAlign: 'center',
-        }}
-      >
-        Welcome {user?.email}
-      </Text>
+    <SafeAreaView style={styles.container}>
+      <Text style={styles.header}>Welcome {user?.displayName}</Text>
       <FlatList
         data={dataList}
         keyExtractor={item => item.id}
         renderItem={renderItem}
-        contentContainerStyle={{ gap: rh(10) }}
+        contentContainerStyle={styles.gap}
       />
       <Button title="Logout" onPress={() => auth().signOut()} />
     </SafeAreaView>
@@ -132,14 +121,10 @@ const PrivateNotes = () => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    marginTop: rh(40),
-  },
+  container: { flex: 1, justifyContent: 'center' },
   header: {
     fontSize: rf(25),
     textAlign: 'center',
-    marginVertical: rh(10),
   },
   card: {
     padding: 10,
@@ -171,6 +156,7 @@ const styles = StyleSheet.create({
     color: 'gray',
     marginTop: rh(5),
   },
+  gap: { gap: rh(10) },
 });
 
 export default PrivateNotes;

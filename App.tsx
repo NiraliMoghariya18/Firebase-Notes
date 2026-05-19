@@ -2,15 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import BottomTabNavigation from './src/navigation/BottomTabNavigation';
 import messaging from '@react-native-firebase/messaging';
-import notifee, { AndroidImportance } from '@notifee/react-native';
+import notifee, { AndroidImportance, EventType } from '@notifee/react-native';
 import { PermissionsAndroid, Platform } from 'react-native';
 
-import {
-  navigate,
-  navigationRef,
-  setReady,
-} from './src/services/navigationService';
-import { TabRootScreen } from './src/types/navigationtype';
+import { navigationRef, setReady } from './src/services/navigationService';
 const App = () => {
   useEffect(() => {
     const setupFCM = async () => {
@@ -64,19 +59,15 @@ const App = () => {
               id: 'default',
             },
           },
+          data: remoteMessage.data,
         });
       } catch (error) {
         console.log('NOTIFICATION ERROR:', error);
       }
     });
 
-    const unsubscribeToken = messaging().onTokenRefresh(token => {
-      console.log('Refreshed FCM Token:', token);
-    });
-
     return () => {
       unsubscribe();
-      unsubscribeToken();
     };
   }, []);
 

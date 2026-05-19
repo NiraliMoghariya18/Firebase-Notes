@@ -4,7 +4,7 @@ import {
   useRoute,
 } from '@react-navigation/native';
 import {
-  Alert,
+  ActivityIndicator,
   Image,
   StyleSheet,
   Switch,
@@ -17,7 +17,7 @@ import { strings } from '../utils/strings';
 import { images } from '../utils/images';
 import CustomInput from '../components/CustomInput';
 import CustomButton from '../components/CustomButton';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { colors } from '../utils/color';
 import { rf, rh, rw } from '../utils/responsive';
 import auth from '@react-native-firebase/auth';
@@ -26,6 +26,7 @@ import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { TabRootScreen } from '../types/navigationtype';
 import axios from 'axios';
 import { access_token } from '../../firebaseconfig';
+import moment from 'moment';
 
 interface Error {
   title?: string;
@@ -41,14 +42,8 @@ export interface Items {
   description?: string;
   title?: string;
   isEnabled?: boolean;
-  createdAt?: {
-    _seconds: number;
-    _nanoseconds: number;
-  } | null;
-  updatedAt?: {
-    _seconds: number;
-    _nanoseconds: number;
-  } | null;
+  createdAt?: string | null;
+  updated_At?: string | null;
 }
 
 const AddNotes = () => {
@@ -57,20 +52,16 @@ const AddNotes = () => {
   const [description, setDescription] = useState('');
   const [isEnabled, setIsEnabled] = useState(false);
   const [errors, setErrors] = useState<Error>({});
+  const [loading, setLoading] = useState(false);
   const toggleSwitch = () => setIsEnabled(previousState => !previousState);
   const route = useRoute();
   const params = route.params as
     | { isEdit: boolean; item: Items; edit: boolean; remoteMessage: any }
     | undefined;
-  console.log('params :>> ', params);
   const editItem = params?.item;
   const isEdit = params?.isEdit && params?.item?.id ? true : false;
-  console.log('params?.item?.id :>> ', params?.item?.id);
-  // const remoteMessage = route?.params as any | undefined;
   const message = params?.remoteMessage;
-  console.log('message :>> ', message);
   const edit = params?.edit && message?.data?.notes_id ? true : false;
-  console.log('message?.data?.notes_id :>> ', message?.data?.notes_id);
 
   const clearInput = () => {
     setTitle('');
@@ -78,7 +69,13 @@ const AddNotes = () => {
     setIsEnabled(false);
     setErrors({});
   };
-
+  if (loading) {
+    return (
+      <View style={styles.activityIndicator}>
+        <ActivityIndicator size={'small'} color={'pink'} />
+      </View>
+    );
+  }
   const validate = () => {
     const newErrors: Error = {};
 
@@ -99,33 +96,35 @@ const AddNotes = () => {
       .doc(message?.data?.notes_id)
       .get();
     const data = details.data();
-    console.log('details :>> ', details);
-    console.log('data :>> ', data);
     setDescription(data?.description || '');
     setTitle(data?.title || '');
   };
-
   useFocusEffect(
     useCallback(() => {
-      if (isEdit && editItem) {
-        setDescription(editItem?.description || '');
-        setTitle(editItem?.title || '');
-        setIsEnabled(!!editItem?.isEnabled);
+      if (isEdit && editItem?.id) {
+        setTitle(editItem.title || '');
+        setDescription(editItem.description || '');
+        setIsEnabled(!!editItem.isEnabled);
         setErrors({});
-      } else if (edit && message?.notification) {
+        setLoading(false);
+      } else if (edit && message?.data?.notes_id) {
         updatedData();
-        // const data = firestore()
-        //   .collection('publicNotes')
-        //   .doc(message?.data?.notes_id)
-        //   .get();
-
-        // console.log('data :>> ', data);
-        // setDescription(message.notification?.body || '');
-        // setTitle(message.notification?.title || '');
+        setLoading(false);
       } else {
-        clearInput();
+        setTitle('');
+        setDescription('');
+        setIsEnabled(false);
+        setErrors({});
+        setLoading(false);
       }
-    }, [params?.isEdit, editItem?.id, edit, message?.notification]),
+
+      return () => {
+        setTitle('');
+        setDescription('');
+        setIsEnabled(false);
+        setErrors({});
+      };
+    }, [isEdit, editItem?.id, edit, message?.data?.notes_id]),
   );
 
   const sendToOthersOnly = async (id: string) => {
@@ -202,59 +201,32 @@ const AddNotes = () => {
     let id = new Date().getTime().toString(36);
 
     if (isEdit && editItem) {
-      console.log('isEdit && editItem :>> ', isEdit && editItem);
       id = editItem.id;
     } else if (edit && message?.data?.notes_id) {
-      console.log(
-        'edit && message?.data?.notes_id :>> ',
-        edit && message?.data?.notes_id,
-      );
       id = message.data.notes_id;
     }
 
     try {
       if (!userId) return console.log('User not logged in');
       if (isEdit && editItem) {
-        console.log(
-          '======= :>> ',
-          firestore().collection('publicNotes').doc().id,
-        );
         await firestore()
           .collection('publicNotes')
           .doc(editItem.id)
           .update({
             ...noteData,
             updatedByUserId: userId,
-            updated_At: new Date(),
+            updated_At: moment().format(),
           });
-        // await firestore()
-        //   .collection('publicNotes')
-        //   .doc(docId)
-        //   .update(
-        //     {
-        //       ...noteData,
-        //       updatedByUserId: userId,
-        //       updatedAt: new Date(),
-        //     },
-        //     { merge: true },
-        //   );
+
         clearInput();
       } else if (edit && message?.notification) {
-        console.log(
-          'message?.data?.notes_id =-==============:>> ',
-          message?.data?.notes_id,
-        );
-        console.log(
-          '======= abc:>> ',
-          firestore().collection('publicNotes').doc().id,
-        );
         await firestore()
           .collection('publicNotes')
           .doc(message?.data?.notes_id)
           .update({
             ...noteData,
             updatedByUserId: userId,
-            updated_At: new Date(),
+            updated_At: moment().format(),
           });
         clearInput();
       } else {
@@ -264,20 +236,10 @@ const AddNotes = () => {
           ...noteData,
           id: id,
           createdByUserId: userId,
-          createdAt: new Date(),
+          createdAt: moment().format(),
           updatedByUserId: userId,
-          updated_At: new Date(),
         });
-        // await firestore()
-        //   .collection('publicNotes')
-        //   .add({
-        //     ...noteData,
-        //     id: id,
-        //     createdByUserId: userId,
-        //     createdAt: new Date(),
-        //     updatedByUserId: userId,
-        //     updatedAt: new Date(),
-        //   });
+
         clearInput();
       }
 
@@ -286,9 +248,15 @@ const AddNotes = () => {
         sendToOthersOnly(id);
       }
       if (noteData.isEnabled === true) {
-        navigation.navigate('PrivateNotes');
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'PrivateNotes' }],
+        });
       } else {
-        navigation.navigate('PublicNotes');
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'PublicNotes' }],
+        });
       }
     } catch (error) {
       console.error('saveNote error:', error);
@@ -409,6 +377,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     flexDirection: 'row',
+  },
+  activityIndicator: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });
 
