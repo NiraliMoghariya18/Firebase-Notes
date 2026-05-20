@@ -1,11 +1,5 @@
 import React, { ReactNode, useEffect, useState } from 'react';
-import {
-  View,
-  TouchableOpacity,
-  StyleSheet,
-  Image,
-  ActivityIndicator,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Image } from 'react-native';
 import {
   BottomTabNavigationProp,
   createBottomTabNavigator,
@@ -23,7 +17,7 @@ import { colors } from '../utils/color';
 import messaging from '@react-native-firebase/messaging';
 import notifee, { EventType } from '@notifee/react-native';
 import { navigationRef } from '../services/navigationService';
-
+import RNBootSplash from 'react-native-bootsplash';
 const Tab = createBottomTabNavigator<TabRootScreen>();
 
 interface CustomMiddleButtonProps {
@@ -51,8 +45,19 @@ export default function BottomTabNavigation() {
     return unsubscribe;
   }, []);
 
-  const [initialRoute, setInitialRoute] =
-    useState<keyof TabRootScreen>('PublicNotes');
+  // useEffect(() => {
+  //   if (!loading) {
+  //     const timer = setTimeout(() => {
+  //       RNBootSplash.hide({ fade: true });
+  //     }, 100);
+
+  //     return () => clearTimeout(timer);
+  //   }
+  // }, [loading]);
+
+  const [initialRoute, setInitialRoute] = useState<keyof TabRootScreen>(
+    user ? 'PublicNotes' : 'StackNavigation',
+  );
 
   useEffect(() => {
     messaging().onNotificationOpenedApp(remoteMessage => {
@@ -99,13 +104,17 @@ export default function BottomTabNavigation() {
     };
   }, []);
 
-  if (loading) {
-    return (
-      <View style={styles.activityIndicator}>
-        <ActivityIndicator size={'small'} color={colors.blue} />
-      </View>
-    );
+  if (loading || !initialRoute) {
+    return null;
   }
+
+  // if (loading) {
+  //   return (
+  //     <View style={styles.activityIndicator}>
+  //       <ActivityIndicator size={'small'} color={colors.blue} />
+  //     </View>
+  //   );
+  // }
   return (
     <Tab.Navigator
       screenOptions={{

@@ -52,7 +52,7 @@ const AddNotes = () => {
   const [description, setDescription] = useState('');
   const [isEnabled, setIsEnabled] = useState(false);
   const [errors, setErrors] = useState<Error>({});
-  const [loading, setLoading] = useState(false);
+  // const [loading, setLoading] = useState(false);
   const toggleSwitch = () => setIsEnabled(previousState => !previousState);
   const route = useRoute();
   const params = route.params as
@@ -69,13 +69,13 @@ const AddNotes = () => {
     setIsEnabled(false);
     setErrors({});
   };
-  if (loading) {
-    return (
-      <View style={styles.activityIndicator}>
-        <ActivityIndicator size={'small'} color={'pink'} />
-      </View>
-    );
-  }
+  // if (loading) {
+  //   return (
+  //     <View style={styles.activityIndicator}>
+  //       <ActivityIndicator size={'small'} color={'pink'} />
+  //     </View>
+  //   );
+  // }
   const validate = () => {
     const newErrors: Error = {};
 
@@ -106,16 +106,16 @@ const AddNotes = () => {
         setDescription(editItem.description || '');
         setIsEnabled(!!editItem.isEnabled);
         setErrors({});
-        setLoading(false);
+        // setLoading(false);
       } else if (edit && message?.data?.notes_id) {
         updatedData();
-        setLoading(false);
+        // setLoading(false);
       } else {
         setTitle('');
         setDescription('');
         setIsEnabled(false);
         setErrors({});
-        setLoading(false);
+        // setLoading(false);
       }
 
       return () => {

@@ -4,8 +4,9 @@ import BottomTabNavigation from './src/navigation/BottomTabNavigation';
 import messaging from '@react-native-firebase/messaging';
 import notifee, { AndroidImportance, EventType } from '@notifee/react-native';
 import { PermissionsAndroid, Platform } from 'react-native';
-
+import BootSplash from 'react-native-bootsplash';
 import { navigationRef, setReady } from './src/services/navigationService';
+
 const App = () => {
   useEffect(() => {
     const setupFCM = async () => {
@@ -76,6 +77,7 @@ const App = () => {
       ref={navigationRef}
       onReady={() => {
         setReady(true);
+        BootSplash.hide({ fade: true });
       }}
     >
       <BottomTabNavigation />
